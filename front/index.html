@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Legacy ERP MCP Lab</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Legacy ERP MCP Lab</h1>
+      <p>재고와 발주 데이터를 바로 확인합니다.</p>
+    </div>
+  </header>
+
+  <main>
+    <div class="summary">
+      <div class="metric">재고 품목<strong id="inventoryCount">0</strong></div>
+      <div class="metric">부족 재고<strong id="lowCount">0</strong></div>
+      <div class="metric">승인 발주<strong id="poCount">0</strong></div>
+    </div>
+
+    <div class="charts">
+      <section>
+        <div class="section-head">
+          <h2>업체별 ITEM 신청 수량</h2>
+          <div class="legend">
+            <span class="approved">승인</span>
+            <span class="pending">대기</span>
+          </div>
+        </div>
+        <div id="vendorChart" class="chart-body"></div>
+      </section>
+
+      <section>
+        <div class="section-head">
+          <h2>창고별 수량</h2>
+        </div>
+        <div id="warehouseQtyChart" class="chart-body"></div>
+      </section>
+    </div>
+
+    <section id="stockAlertPanel" class="alert-panel" hidden>
+      <div class="alert-head">
+        <h2>재고 ALERT</h2>
+        <span id="stockAlertCount" class="alert-count">0건</span>
+      </div>
+      <div id="stockAlertList" class="alert-list"></div>
+    </section>
+
+    <div class="workspace">
+      <section class="list-card">
+        <div class="section-head">
+          <h2>재고 목록 <span id="mode" class="status"></span></h2>
+          <div class="actions" style="margin-top:0">
+            <button onclick="openCreateModal()">+ 추가</button>
+          </div>
+        </div>
+        <div class="list-tools">
+          <div class="filter-field">
+            <label for="inventorySearch">검색</label>
+            <input id="inventorySearch" placeholder="품목 코드 또는 이름" oninput="resetInventoryPage()">
+          </div>
+          <div class="filter-field">
+            <label for="warehouseFilter">창고</label>
+            <select id="warehouseFilter" onchange="resetInventoryPage()">
+              <option value="">전체 창고</option>
+            </select>
+          </div>
+          <button class="ghost filter-reset" onclick="resetInventoryFilters()">초기화</button>
+        </div>
+        <table>
+          <thead><tr><th>품목</th><th>이름</th><th>수량</th><th>창고</th></tr></thead>
+          <tbody id="inventoryRows"></tbody>
+        </table>
+        <div id="inventoryPager" class="pager"></div>
+      </section>
+
+      <section class="list-card">
+        <div class="section-head">
+          <h2>발주 목록</h2>
+          <div class="actions" style="margin-top:0">
+            <button onclick="openCreatePoModal()">+ 추가</button>
+          </div>
+        </div>
+        <div class="list-tools filter-wrap">
+          <div class="filter-field">
+            <label for="poSearch">검색</label>
+            <input id="poSearch" placeholder="거래처 또는 품목" oninput="resetPurchaseOrderPage()">
+          </div>
+          <label class="filter-field inline-filter" for="statusFilter">
+            <span>상태</span>
+            <select id="statusFilter" onchange="applyStatusFilter()">
+              <option value="">전체 상태</option>
+              <option value="APPROVED">승인</option>
+              <option value="PENDING">대기</option>
+            </select>
+          </label>
+          <button class="ghost filter-reset" onclick="resetPurchaseOrderFilters()">초기화</button>
+        </div>
+        <table>
+          <thead><tr><th>PO</th><th>거래처</th><th>품목</th><th>수량</th><th>상태</th></tr></thead>
+          <tbody id="poRows"></tbody>
+        </table>
+        <div id="purchaseOrderPager" class="pager"></div>
+      </section>
+    </div>
+  </main>
+  <div id="createModal" class="modal-backdrop" onclick="closeCreateModal()" hidden>
+    <div class="modal" onclick="event.stopPropagation()">
+      <div class="modal-head">
+        <h2>품목 등록</h2>
+        <button class="ghost" onclick="closeCreateModal()">닫기</button>
+      </div>
+
+      <div class="modal-grid">
+        <div>
+          <label for="newItemCode">품목 코드</label>
+          <input id="newItemCode" placeholder="ITEM-004">
+        </div>
+        <div>
+          <label for="newItemName">품목명</label>
+          <input id="newItemName" placeholder="펌프">
+        </div>
+        <div>
+          <label for="newQty">수량</label>
+          <input id="newQty" type="number" value="0">
+        </div>
+        <div>
+          <label for="newWarehouse">창고</label>
+          <select id="newWarehouse">
+            <option value="WH-A">WH-A</option>
+            <option value="WH-B">WH-B</option>
+            <option value="WH-C">WH-C</option>
+          </select>
+        </div>
+        <div class="actions wide">
+          <button id="createButton" onclick="createInventory()">등록</button>
+        </div>
+      </div>
+      <div id="createResult" class="result">새 품목 정보를 입력하세요.</div>
+    </div>
+  </div>
+
+  <div id="adjustModal" class="modal-backdrop" onclick="closeAdjustModal()" hidden>
+    <div class="modal" onclick="event.stopPropagation()">
+      <div class="modal-head">
+        <h2>재고 조정</h2>
+        <button class="ghost" onclick="closeAdjustModal()">닫기</button>
+      </div>
+
+      <div class="modal-grid">
+        <div>
+          <label for="adjustCode">품목 코드</label>
+          <input id="adjustCode" readonly>
+        </div>
+        <div>
+          <label for="adjustName">품목명</label>
+          <input id="adjustName" readonly>
+        </div>
+        <div>
+          <label for="currentQty">현재 수량</label>
+          <input id="currentQty" readonly>
+        </div>
+        <div>
+          <label for="adjustWarehouse">창고</label>
+          <select id="adjustWarehouse">
+            <option value="WH-A">WH-A</option>
+            <option value="WH-B">WH-B</option>
+            <option value="WH-C">WH-C</option>
+          </select>
+        </div>
+        <div>
+          <label for="delta">증감 수량</label>
+          <input id="delta" type="number" value="1">
+        </div>
+        <div>
+          <label for="reason">사유</label>
+          <input id="reason" value="UI 테스트">
+        </div>
+        <div class="actions wide">
+          <button id="adjustButton" class="danger" onclick="adjustInventory()">재고 조정</button>
+        </div>
+      </div>
+      <div id="adjustResult" class="result">증감 수량과 사유를 입력하세요.</div>
+    </div>
+  </div>
+
+  <div id="createPoModal" class="modal-backdrop" onclick="closeCreatePoModal()" hidden>
+    <div class="modal" onclick="event.stopPropagation()">
+      <div class="modal-head">
+        <h2>발주 등록</h2>
+        <button class="ghost" onclick="closeCreatePoModal()">닫기</button>
+      </div>
+
+      <div class="modal-grid">
+        <div>
+          <label for="newPoVendor">거래처</label>
+          <input id="newPoVendor" placeholder="Delta Supply">
+        </div>
+        <div>
+          <label for="newPoItem">품목</label>
+          <select id="newPoItem"></select>
+        </div>
+        <div>
+          <label for="newPoQty">수량</label>
+          <input id="newPoQty" type="number" value="1">
+        </div>
+        <div>
+          <label for="newPoStatus">상태</label>
+          <select id="newPoStatus">
+            <option value="APPROVED">승인</option>
+            <option value="PENDING">대기</option>
+          </select>
+        </div>
+        <div class="actions wide">
+          <button id="createPoButton" onclick="createPurchaseOrder()">등록</button>
+        </div>
+      </div>
+      <div id="createPoResult" class="result">발주 정보를 입력하세요.</div>
+    </div>
+  </div>
+
+  <div id="editPoModal" class="modal-backdrop" onclick="closeEditPoModal()" hidden>
+    <div class="modal" onclick="event.stopPropagation()">
+      <div class="modal-head">
+        <h2>발주 수정</h2>
+        <button class="ghost" onclick="closeEditPoModal()">닫기</button>
+      </div>
+
+      <div class="modal-grid">
+        <div>
+          <label for="editPoId">PO</label>
+          <input id="editPoId" readonly>
+        </div>
+        <div>
+          <label for="editPoVendor">거래처</label>
+          <input id="editPoVendor">
+        </div>
+        <div>
+          <label for="editPoItem">품목</label>
+          <select id="editPoItem"></select>
+        </div>
+        <div>
+          <label for="editPoQty">수량</label>
+          <input id="editPoQty" type="number">
+        </div>
+        <div>
+          <label for="editPoStatus">상태</label>
+          <select id="editPoStatus">
+            <option value="APPROVED">승인</option>
+            <option value="PENDING">대기</option>
+          </select>
+        </div>
+        <div class="actions wide">
+          <button id="editPoButton" onclick="updatePurchaseOrder()">수정</button>
+        </div>
+      </div>
+      <div id="editPoResult" class="result">발주 내용을 수정하세요.</div>
+    </div>
+  </div>
+  <div id="toastRegion" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
